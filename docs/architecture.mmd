@@ -1,0 +1,71 @@
+flowchart TD
+    subgraph SRC["Synthetic data source"]
+        GEN["generate_data.py<br/>NumPy, seed 42<br/>deterministic generator"]
+    end
+
+    subgraph RAW["Raw layer — data/raw (Parquet)"]
+        U["dim_users<br/>100,000 rows"]
+        E["fact_events<br/>~1.4M rows"]
+        S["fact_subscriptions<br/>100,000 rows"]
+        X["fact_experiments<br/>20,000 rows"]
+    end
+
+    subgraph STG["Staging — DuckDB views (sql/staging)"]
+        SU["stg_users<br/>trim + cast"]
+        SE["stg_events<br/>cast event_ts, event_date"]
+        SS["stg_subscriptions<br/>derive subscription_status"]
+        SX["stg_experiments<br/>cast assigned_ts"]
+    end
+
+    subgraph MART["Analytical marts — DuckDB tables (sql/marts)<br/>built by run_sql_models.py"]
+        MF["mart_funnel<br/>step counts by channel + ROLLUP"]
+        MC["mart_cohort_retention<br/>weekly cohort x week matrix"]
+        MX["mart_experiment_results<br/>activation by variant"]
+        MG["mart_product_growth_daily<br/>daily KPI rollups"]
+    end
+
+    PROC["data/processed<br/>mart_*.parquet exports"]
+
+    subgraph PY["Python analytics — python/src"]
+        AN["analysis.py<br/>analyze_funnel · build_cohort_heatmap<br/>analyze_experiment (z-test)<br/>score_churn_risk (logistic regression)"]
+        MET["metrics.py<br/>safe_rate · format_pct<br/>format_currency · rolling average"]
+    end
+
+    subgraph DASH["Streamlit dashboard — streamlit_app"]
+        D1["Executive Summary<br/>KPI cards, 30-day trends, churn risk"]
+        D2["Funnel Analysis<br/>funnel chart, channel comparison"]
+        D3["Cohort Retention<br/>retention heatmap, cohort sizes"]
+        D4["Experimentation<br/>lift, 95% CI, p-value"]
+    end
+
+    OUT["Business insights<br/>activation · retention · churn · experiment lift"]
+
+    GEN --> U
+    GEN --> E
+    GEN --> S
+    GEN --> X
+    U --> SU
+    E --> SE
+    S --> SS
+    X --> SX
+    SU --> MF
+    SE --> MF
+    SS --> MF
+    SU --> MC
+    SE --> MC
+    SX --> MX
+    SE --> MX
+    SU --> MG
+    SE --> MG
+    SS --> MG
+    MART --> PROC
+    PROC --> AN
+    MET --> AN
+    AN --> D1
+    AN --> D2
+    AN --> D3
+    AN --> D4
+    D1 --> OUT
+    D2 --> OUT
+    D3 --> OUT
+    D4 --> OUT
